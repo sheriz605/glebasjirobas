@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>ГЛЕБАС ЖИРОБАС: ULTIMATE ADHD</title>
+    <style>
+        body {
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; margin: 0; background: #000; color: #fff;
+            font-family: 'Comic Sans MS', cursive; flex-direction: column; overflow: hidden;
+        }
+
+        /* Тряска всего экрана */
+        .shake { animation: shake 0.2s infinite; }
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            50% { transform: translate(-2px, -1px) rotate(1deg); }
+            100% { transform: translate(1px, 1px) rotate(0deg); }
+        }
+
+        .marquee {
+            position: absolute; top: 0; width: 100%; background: #ff00de;
+            color: #fff; font-size: 24px; white-space: nowrap;
+            animation: marquee 5s linear infinite; z-index: 1000;
+        }
+        @keyframes marquee { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+
+        .title-container { display: flex; gap: 5px; margin-bottom: 10px; z-index: 10; cursor: pointer; }
+        .letter { font-size: 50px; animation: bounce 0.3s infinite alternate; text-shadow: 0 0 10px #0f0; }
+        @keyframes bounce { from { transform: scale(1); } to { transform: scale(1.3) rotate(10deg); } }
+
+        canvas { border: 10px solid gold; background: #111; z-index: 5; transition: 0.1s; }
+
+        /* СПАМ-ОКНА */
+        .spam-window {
+            position: fixed; width: 200px; background: #eee; border: 2px solid #000;
+            color: #000; padding: 5px; z-index: 100; font-family: sans-serif;
+        }
+        .spam-header { background: #000080; color: #fff; display: flex; justify-content: space-between; padding: 2px; font-size: 10px; }
+
+        /* МОДАЛКА ОЦЕНКИ */
+        #reviewModal {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #222; padding: 40px; border: 5px solid #0f0; z-index: 1000; text-align: center;
+        }
+        .btn { padding: 15px 30px; margin: 10px; cursor: pointer; font-weight: bold; border: none; font-size: 20px; }
+
+        /* ЭКРАН ХАКЕРА */
+        #hackerScreen {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; color: #0f0; padding: 20px; z-index: 2000; font-family: monospace; overflow: hidden;
+        }
+    </style>
+</head>
+<body id="mainBody">
+
+    <div class="marquee">ЖИРНЫЙ ЖИРНЫЙ ПОЕЗД ПОСАЖИРНЫЙ! 🚂 ГЛЕБАС КУШАЕТ - КОМПЬЮТЕР ГРУСТИТ! 🍔 СТАВЬ 5 ЗВЕЗД ИЛИ СЛИВ ДАННЫХ!</div>
+
+    <div class="title-container" id="megaTitle"></div>
+    <div id="scoreVal" style="font-size: 40px; color: yellow;">ВЕС: 0</div>
+    
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <!-- Окно оценки -->
+    <div id="reviewModal">
+        <h1 id="finalScoreText">ГЛЕБАС СДОХ</h1>
+        <p>Ну что, как тебе игра? Честно отвечай!</p>
+        <button class="btn" style="background:#0f0" onclick="location.reload()">ИГРА КАЙФ (ЖИТЬ ХОЧУ)</button>
+        <button class="btn" style="background:#f00" onclick="startHack()">ИГРА КАКАШКА</button>
+    </div>
+
+    <div id="hackerScreen"></div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const body = document.getElementById("mainBody");
+        let score = 0, gridSize = 20, dx = gridSize, dy = 0;
+        let snake = [{x: 160, y: 160}, {x: 140, y: 160}];
+        let foodX, foodY, isFat = false;
+
+        // Генерация букв
+        "ГЛЕБАС ЖИРОБАС".split('').forEach((c, i) => {
+            const s = document.createElement('span');
+            s.innerText = c === " " ? "\u00A0" : c;
+            s.className = 'letter';
+            s.style.color = `hsl(${Math.random()*360}, 100%, 50%)`;
+            document.getElementById('megaTitle').appendChild(s);
+        });
+
+        // Клик по названию включает ЖИРОБАС-МОД
+        document.getElementById('megaTitle').onclick = () => {
+            isFat = !isFat;
+            canvas.style.filter = isFat ? "invert(1) hue-rotate(90deg)" : "none";
+        };
+
+        function createSpam() {
+            const win = document.createElement('div');
+            win.className = 'spam-window';
+            win.style.top = Math.random() * 80 + '%';
+            win.style.left = Math.random() * 80 + '%';
+            win.innerHTML = `<div class="spam-header"><span>FATAL_ERROR</span><span style="cursor:pointer" onclick="this.parentElement.parentElement.remove()">[X]</span></div>
+                             <div style="padding:10px; font-size:12px; color:black"><b>КУПИ ПИРОЖОК!</b><br>Глебасу не хватает на майбах!</div>`;
+            document.body.appendChild(win);
+            setTimeout(() => win.remove(), 4000);
+        }
+
+        function main() {
+            if (checkEnd()) {
+                document.getElementById('reviewModal').style.display = 'block';
+                document.getElementById('finalScoreText').innerText = "ИТОГО: " + score + " КГ";
+                return;
+            }
+            setTimeout(() => {
+                ctx.fillStyle = "rgba(0,0,0,0.1)"; ctx.fillRect(0,0,400,400);
+                drawFood(); moveSnake(); drawSnake();
+                main();
+            }, isFat ? 50 : 80);
+        }
+
+        function moveSnake() {
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+            snake.unshift(head);
+            if (head.x === foodX && head.y === foodY) {
+                score += 100;
+                document.getElementById('scoreVal').innerText = "ВЕС: " + score;
+                createFood();
+                // ЭФФЕКТЫ ПРИ ЕДЕ
+                body.classList.add('shake'); 
+                setTimeout(() => body.classList.remove('shake'), 300);
+                for(let i=0; i<4; i++) createSpam();
+            } else snake.pop();
+        }
+
+        function drawSnake() {
+            snake.forEach((p, i) => {
+                ctx.fillStyle = i === 0 ? "#fff" : `hsl(${(Date.now()/5 + i*15)%360}, 100%, 50%)`;
+                ctx.beginPath();
+                ctx.roundRect(p.x, p.y, gridSize-2, gridSize-2, isFat ? 0 : 10);
+                ctx.fill();
+            });
+        }
+
+        function checkEnd() {
+            for(let i=4; i<snake.length; i++) if(snake[i].x===snake[0].x && snake[i].y===snake[0].y) return true;
+            return snake[0].x<0 || snake[0].x>=400 || snake[0].y<0 || snake[0].y>=400;
+        }
+
+        function createFood() { 
+            foodX = Math.floor(Math.random()*20)*20; 
+            foodY = Math.floor(Math.random()*20)*20; 
+        }
+
+        function drawFood() { 
+            ctx.fillStyle="yellow"; ctx.shadowBlur = 20; ctx.shadowColor = "red";
+            ctx.fillRect(foodX, foodY, gridSize, gridSize);
+            ctx.shadowBlur = 0;
+        }
+
+        function startHack() {
+            document.getElementById('reviewModal').style.display = 'none';
+            const s = document.getElementById('hackerScreen');
+            s.style.display = 'block';
+            const logs = [
+                "ЖИРНЫЙ ЖИРНЫЙ ПОЕЗД ПОСАЖИРНЫЙ!",
+                "> ИНИЦИАЛИЗАЦИЯ ПРОТОКОЛА МЕСТИ...",
+                `> IP: ${Math.floor(Math.random()*255)}.168.1.1`,
+                "> СЛИВ ФОТОК ИЗ ГАЛЕРЕИ В СЕТЬ...",
+                "> ОТПРАВКА СМС МАМЕ: 'Я КУПИЛ 100 ШАУРМ'...",
+                "> УДАЛЕНИЕ WINDOWS... 40%... 70%... 99%...",
+                "ГЛЕБАС ПРИДЕТ ЗА ТОБОЙ ЧЕРЕЗ 5 МИНУТ."
+            ];
+            logs.forEach((t, i) => setTimeout(() => {
+                const p = document.createElement('p'); 
+                p.innerText = t; 
+                if(i===0) { p.style.fontSize="50px"; p.style.color="red"; }
+                s.appendChild(p);
+                if(i===logs.length-1) setTimeout(() => location.reload(), 3000);
+            }, i*700));
+        }
+
+        document.addEventListener("keydown", e => {
+            if(e.keyCode===37 && dx===0) {dx=-20; dy=0}
+            if(e.keyCode===38 && dy===0) {dx=0; dy=-20}
+            if(e.keyCode===39 && dx===0) {dx=20; dy=0}
+            if(e.keyCode===40 && dy===0) {dx=0; dy=20}
+        });
+
+        createFood(); main();
+        setInterval(createSpam, 5000); // Обычный спам раз в 5 сек
+    </script>
+</body>
+</html>
